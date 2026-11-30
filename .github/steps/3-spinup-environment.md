@@ -44,7 +44,8 @@ To deploy successfully to our Azure environment:
       IMAGE_REGISTRY_URL: ghcr.io
       AZURE_RESOURCE_GROUP: cd-with-actions
       AZURE_APP_PLAN: actions-ttt-deployment
-      AZURE_LOCATION: '"East US"'
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION || 'eastus' }}
+      AZURE_APP_PLAN_SKU: ${{ vars.AZURE_APP_PLAN_SKU || 'F1' }}
       ###############################################
       ### Replace <username> with GitHub username ###
       ###############################################
@@ -66,12 +67,12 @@ To deploy successfully to our Azure environment:
           - name: Create Azure resource group
             if: success()
             run: |
-              az group create --location ${{env.AZURE_LOCATION}} --name ${{env.AZURE_RESOURCE_GROUP}} --subscription ${{secrets.AZURE_SUBSCRIPTION_ID}}
+              az group create --location "$AZURE_LOCATION" --name ${{env.AZURE_RESOURCE_GROUP}} --subscription ${{secrets.AZURE_SUBSCRIPTION_ID}}
 
           - name: Create Azure app service plan
             if: success()
             run: |
-              az appservice plan create --resource-group ${{env.AZURE_RESOURCE_GROUP}} --name ${{env.AZURE_APP_PLAN}} --is-linux --sku F1 --subscription ${{secrets.AZURE_SUBSCRIPTION_ID}}
+              az appservice plan create --resource-group ${{env.AZURE_RESOURCE_GROUP}} --name ${{env.AZURE_APP_PLAN}} --location "$AZURE_LOCATION" --is-linux --sku "$AZURE_APP_PLAN_SKU" --subscription ${{secrets.AZURE_SUBSCRIPTION_ID}}
 
           - name: Create webapp resource
             if: success()
@@ -118,6 +119,9 @@ In addition to each job, there's a few global environment variables:
 
 - `AZURE_RESOURCE_GROUP`, `AZURE_APP_PLAN`, and `AZURE_WEBAPP_NAME` are names for our resource group, app service plan, and web app, respectively, which we'll reference over multiple steps and workflows
 - `AZURE_LOCATION` lets us specify the [region](https://azure.microsoft.com/en-us/global-infrastructure/regions/) for the data centers, where our app will ultimately be deployed.
+- `AZURE_APP_PLAN_SKU` sets the App Service plan tier, defaulting to the free `F1` tier.
+
+If Azure reports that your F1 quota is zero, request an App Service quota increase in the [Azure portal](https://aka.ms/azure-quota), or set the repository Actions variable `AZURE_LOCATION` to a region with available F1 quota. When changing regions, use a new `AZURE_RESOURCE_GROUP` name in the workflow if the existing group was already created in another region; clean up the old group separately when no longer needed. Alternatively, set `AZURE_APP_PLAN_SKU` to a tier for which your subscription has quota, such as `B1`. Paid tiers incur charges; review Azure pricing before opting in and destroy the resources when finished. Repository variables can be configured under **Settings > Secrets and variables > Actions > Variables**. After changing a variable or obtaining quota, trigger a new run by applying the `spin up environment` label to an open pull request containing the updated workflow. Remove and reapply the label if it is already present; rerunning the original failed run uses its original workflow revision.
 
 **Setting up Azure resources**
 
